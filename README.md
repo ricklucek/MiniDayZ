@@ -31,4 +31,6 @@ This fork preserves the original Plus 1.2 game and its upstream credits. The opt
 See [CHANGELOG.md](CHANGELOG.md) for mod pack releases.
 
 ### Progression editor
-In the F8 Character tab, consult progression, add or set XP, and set SCORE independently. Purchase perks in the original game menu. Perk costs, levels and counters are not modified. Browser validation pending.
+Open **F8 → Personagem → Progressão / Perks** during a game to read the current values, add or set XP, or set SCORE independently. Buy perks from the character portrait in the game.
+
+The trainer version appears above all three tabs. In the browser console, `MDZ_TRAINER.version` identifies the running trainer and `MDZ_MODPACK.state` reports `ready` once the loader verifies it. If a tab still shows v0.5.1, save the game and open the [v0.6.0 launch URL](https://ricklucek.github.io/MiniDayZ/index.html?trainer=0.6.0) in the same browser profile.
