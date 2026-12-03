@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.5.1 — Initial repository integration
+
+- Preserve the Plus 1.2 runtime, game assets, original and Reloaded builds.
+- Integrate the validated trainer baseline with automatic runtime detection and compatibility checks.
+- Start with all modifiers disabled and the F8 panel hidden.
+- Allow a vanilla session using `?mods=off`.
+- Include mod scripts in the offline cache manifest and increment its version.
+- Existing limitations: vest storage, perk editing, negative-condition immunity and teleportation are not yet supported. Hammer remains labeled experimental.
+
+Browser integration and Pages deployment require validation.
