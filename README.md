@@ -18,7 +18,7 @@ ___
     * Exported to apk by [meterpreter](https://github.com/MeterPreter57/)
 
 
-## Unofficial Mod Pack — v0.5.1
+## Unofficial Mod Pack — v0.6.0
 
 This fork preserves the original Plus 1.2 game and its upstream credits. The optional trainer is loaded automatically after a compatible Construct 2 runtime is available. Press **F8** during gameplay. All continuous modifiers are off at startup; the panel starts hidden.
 
@@ -29,3 +29,6 @@ This fork preserves the original Plus 1.2 game and its upstream credits. The opt
 - Saves remain local to the browser origin; no save migration or personal save data is included.
 
 See [CHANGELOG.md](CHANGELOG.md) for mod pack releases.
+
+### Progression editor
+In the F8 Character tab, consult progression, add or set XP, and set SCORE independently. Purchase perks in the original game menu. Perk costs, levels and counters are not modified. Browser validation pending.

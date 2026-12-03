@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — Progression editor
+
+- Inspect global score, experience, perk cost, learned perks and karma through native event variable getters.
+- Add or set experience and set score independently using guarded native setters.
+- Leave perk purchase, costs, effects and counters under original game control.
+- Bump offline cache version; preserve all other game and trainer mechanisms.
+- Mock checks passed; browser validation pending.
+
+
 ## 0.5.1 — Initial repository integration
 
 - Preserve the Plus 1.2 runtime, game assets, original and Reloaded builds.
