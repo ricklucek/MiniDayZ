@@ -1,8 +1,8 @@
 ﻿{
-	"version": 1644057362,
+	"version": 1644057363,
 	"fileList": [
-		"mods/loader.js?v=0.6.0",
-		"mods/trainer.js?v=0.6.0",
+		"mods/loader.js?v=0.6.1",
+		"mods/trainer.js?v=0.6.1",
 		"data.js",
 		"c2runtime.js",
 		"jquery-3.4.1.min.js",

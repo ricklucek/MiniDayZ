@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const version = '0.6.0';
+    const version = '0.6.1';
     const scriptURL = new URL('trainer.js', document.currentScript.src);
     scriptURL.searchParams.set('v', version);
     const status = window.MDZ_MODPACK = { version, trainerVersion: null, state: 'waiting' };

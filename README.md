@@ -18,7 +18,7 @@ ___
     * Exported to apk by [meterpreter](https://github.com/MeterPreter57/)
 
 
-## Unofficial Mod Pack — v0.6.0
+## Unofficial Mod Pack — v0.6.1
 
 This fork preserves the original Plus 1.2 game and its upstream credits. The optional trainer is loaded automatically after a compatible Construct 2 runtime is available. Press **F8** during gameplay. All continuous modifiers are off at startup; the panel starts hidden.
 
@@ -33,4 +33,9 @@ See [CHANGELOG.md](CHANGELOG.md) for mod pack releases.
 ### Progression editor
 Open **F8 → Personagem → Progressão / Perks** during a game to read the current values, add or set XP, or set SCORE independently. Buy perks from the character portrait in the game.
 
-The trainer version appears above all three tabs. In the browser console, `MDZ_TRAINER.version` identifies the running trainer and `MDZ_MODPACK.state` reports `ready` once the loader verifies it. If a tab still shows v0.5.1, save the game and open the [v0.6.0 launch URL](https://ricklucek.github.io/MiniDayZ/index.html?trainer=0.6.0) in the same browser profile.
+The trainer version appears above all three tabs. In the browser console, `MDZ_TRAINER.version` identifies the running trainer and `MDZ_MODPACK.state` reports `ready` once the loader verifies it. If a tab still shows an older release, save the game and open the [v0.6.1 launch URL](https://ricklucek.github.io/MiniDayZ/index.html?trainer=0.6.1) in the same browser profile.
+
+### Player movement speed
+In **F8 → Personagem**, set the movement multiplier from 0.5× to 5×. After walking, the control shows the measured peak in world units per game second. Returning to the menu and selecting **Continue** retains the multiplier in the same tab. **Restaurar velocidade normal** and a full page reload start at 1×.
+
+With the local server running and Python Playwright's Chromium installed, run `python tests/player_speed.py` to compare the initial acceleration and steady walking speed at 1×, 3× and restored 1×.
