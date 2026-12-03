@@ -1,0 +1,10 @@
+# Local gameplay backups and diagnostics
+MiniDayZ-backup*.json
+MiniDayZ-runtime-save*.json
+MiniDayZ-loot-trace*.json
+MiniDayZ-runtime-methods*.json
+saves/
+backups/
+node_modules/
+.env
+.env.*
