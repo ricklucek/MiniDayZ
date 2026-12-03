@@ -140,6 +140,46 @@ function inspectSpeed(){
  const result={factor:speedFactor,hook:speedHook?{field:speedHook.field,base:speedHook.base,effective:speedHook.b[speedHook.field]}:null,player:{x:p.x,y:p.y},candidates:(r.types.t193?.q||[]).map(o=>({uid:o.uid,x:o.x,y:o.y,behaviors:(o.da||[]).map(b=>({sid:b.type?.Ba,state:typeof b.Fa==='function'?b.Fa():null,save:typeof b.Fa==='function'?b.Fa.toString():null,load:typeof b.La==='function'?b.La.toString():null}))}))};
  console.log(JSON.stringify(result,null,2));return result;
 }
+const progression = (function makeProgression(getRuntime, requirePlayer) {
+  const fields = Object.freeze({
+    score:[786077295764920,"SCORE"],
+    xp:[4983825943803149,"expierence_points"],
+    cost:[398037222942475,"perk_cost"],
+    learnt:[934144861837941,"perks_learnt_count"],
+    karma:[198696618284282,"karma_points"]
+  });
+  const limit=1000000000;
+  function variable(key) {
+    requirePlayer();
+    const [sid,name]=fields[key];
+    const v=getRuntime()?.rk?.[String(sid)];
+    if(!v||v.name!==name||String(v.Ba)!==String(sid)||v.parent||v.Uo||typeof v.bi!=="function"||typeof v.rg!=="function")
+      throw Error("Variável de progressão incompatível: "+name);
+    return v;
+  }
+  function read(key) {
+    const value=variable(key).bi();
+    if(typeof value!=="number"||!Number.isFinite(value))throw Error("Valor de progressão inválido: "+key);
+    return value;
+  }
+  function integer(value,min=0) {
+    if(!Number.isSafeInteger(value)||value<min||value>limit)throw Error("Informe um inteiro entre "+min+" e "+limit+".");
+    return value;
+  }
+  function write(key,value) {
+    integer(value);
+    const v=variable(key);
+    v.rg(value);
+    if(v.bi()!==value)throw Error("O runtime não aceitou o valor.");
+    return value;
+  }
+  return Object.freeze({
+    snapshot(){return Object.fromEntries(Object.keys(fields).map(key=>[key,read(key)]));},
+    addXP(amount){integer(amount,1);return write("xp",read("xp")+amount);},
+    setXP(value){return write("xp",value);},
+    setScore(value){return write("score",value);}
+  });
+})(rt, player);
 function inspectPerks(){const r=rt(),vars=JSON.parse(r.cH()).events.vars;const out=Object.entries(vars).map(([sid,value])=>({sid,value,name:r.rk?.[sid]?.name??r.xv?.[sid]?.name??null}));console.table(out.filter(v=>/point|score|perk|exp|skill/i.test(v.name||'')));return out;}
 function hammer(){const r=rt(),p=player(),t=r.types.t920,layer=r.wa.Bo(1192918617920309);if(!layer||!t?.be||!t.oc||t.sd?.length!==3||t.sd.some(x=>!x.be))throw Error('Container Hammer incompatível.');const base=r.Yn(t,layer,p.x+110,p.y);if(!base)throw Error('Falha ao criar Hammer.');r.Hc();try{const members=[base,...(base.siblings||[])];if(members.length!==3||!members.some(o=>o.type.name==='t930')||!members.some(o=>o.type.name==='t921'))throw Error('Container incompleto.');for(const o of members.slice(1)){const st=structuredClone(r.zt(o));const pins=Object.values(st.behs||{}).filter(b=>'uid'in b&&'pa'in b&&'m'in b);if(!pins.length)throw Error('Pin do Hammer não identificado.');for(const pin of pins){pin.uid=base.uid;pin.pa=0;pin.pd=0;pin.msa=base.u;pin.tsa=0;pin.lka=base.u;pin.m=1;}r.$o(o,st);for(const b of o.da||[])b.ue?.();}base.visible=false;restoreVehicle(base);trackedVehicles.set(base.uid,base);return members.map(o=>({uid:o.uid,type:o.type.name}));}catch(e){r.$e(base);r.Hc();throw e;}}
 
@@ -147,7 +187,7 @@ function hammer(){const r=rt(),p=player(),t=r.types.t920,layer=r.wa.Bo(119291861
 
 const host=document.createElement('div');host.style.cssText='position:fixed;top:15px;right:15px;z-index:2147483647;';host.hidden=true;document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{font:14px system-ui;color:#e4e9df}section{box-sizing:border-box;width:min(360px,90vw);background:#18201c;border:1px solid #68775c;border-radius:12px;padding:16px;max-height:90vh;overflow:auto;box-shadow:0 8px 30px #0008}h2{font-size:18px;margin:0 0 4px;color:#c8daa8}small{color:#a5b09e}label{display:block;margin-top:12px}input,select,button{box-sizing:border-box;width:100%;margin-top:5px;padding:9px;background:#28342b;color:#eee;border:1px solid #64715e;border-radius:6px;font:inherit}button{cursor:pointer}button.primary{background:#9cb77d;color:#172117;font-weight:bold}#status{min-height:34px;overflow-wrap:anywhere}#close{width:auto;float:right;margin:0}button:disabled{opacity:.45}</style><section><button id="close">×</button><h2>MINI DAYZ / TRAINER</h2><small>v0.5.1 • F8 para abrir/ocultar</small><label>Categoria<select id="cat"></select></label><label>Buscar<input id="search" placeholder="Nome ou tipo interno"></label><label>Item<select id="item" size="8"></select></label><label>Quantidade<input id="qty" type="number" min="1" max="10" value="1"></label><label id="roundLabel">Munição por caixa<input id="rounds" type="number" min="1" max="100" value="30"></label><label id="condLabel">Durabilidade (%)<input id="condition" type="number" min="1" max="100" value="100"></label><p id="details"></p><button class="primary" id="spawn">Gerar no chão</button><button id="backup">Exportar estado atual</button><p id="status" role="status">Capacidades conhecidas preservadas.</p></section>`;
+root.innerHTML=`<style>:host{font:14px system-ui;color:#e4e9df}section{box-sizing:border-box;width:min(360px,90vw);background:#18201c;border:1px solid #68775c;border-radius:12px;padding:16px;max-height:90vh;overflow:auto;box-shadow:0 8px 30px #0008}h2{font-size:18px;margin:0 0 4px;color:#c8daa8}small{color:#a5b09e}label{display:block;margin-top:12px}input,select,button{box-sizing:border-box;width:100%;margin-top:5px;padding:9px;background:#28342b;color:#eee;border:1px solid #64715e;border-radius:6px;font:inherit}button{cursor:pointer}button.primary{background:#9cb77d;color:#172117;font-weight:bold}#status{min-height:34px;overflow-wrap:anywhere}#close{width:auto;float:right;margin:0}button:disabled{opacity:.45}</style><section><button id="close">×</button><h2>MINI DAYZ / TRAINER</h2><small>v0.6.0 • F8 para abrir/ocultar</small><label>Categoria<select id="cat"></select></label><label>Buscar<input id="search" placeholder="Nome ou tipo interno"></label><label>Item<select id="item" size="8"></select></label><label>Quantidade<input id="qty" type="number" min="1" max="10" value="1"></label><label id="roundLabel">Munição por caixa<input id="rounds" type="number" min="1" max="100" value="30"></label><label id="condLabel">Durabilidade (%)<input id="condition" type="number" min="1" max="100" value="100"></label><p id="details"></p><button class="primary" id="spawn">Gerar no chão</button><button id="backup">Exportar estado atual</button><p id="status" role="status">Capacidades conhecidas preservadas.</p></section>`;
 const $=id=>root.getElementById(id);
 function option(v,n){const o=document.createElement('option');o.value=v;o.textContent=n;return o;}
 $('cat').append(option('','Todas'));for(const c of [...new Set(catalog.map(i=>i.category))].sort())$('cat').append(option(c,c));
@@ -175,6 +215,25 @@ btn(pp,'Aplicar velocidade',()=>{try{if(!speedInput.value.trim())throw Error('In
 btn(pp,'Restaurar velocidade normal',()=>{try{speed(1);speedInput.value='1';msg.textContent='Velocidade normal restaurada.';}catch(e){msg.textContent=e.message;}});
 btn(pp,'Diagnóstico de velocidade',()=>{try{inspectSpeed();msg.textContent='Diagnóstico disponível no console.';}catch(e){msg.textContent=e.message;}});
 btn(pp,'Diagnóstico de pontos e perks',()=>{try{console.log(inspectPerks());msg.textContent='Diagnóstico no console; nenhuma variável modificada.';}catch(e){msg.textContent=e.message;}});
+
+const progressBox=document.createElement('div');
+progressBox.style.cssText='border-top:1px solid #68775c;margin-top:16px;padding-top:12px';
+const progressTitle=document.createElement('h3');progressTitle.textContent='Progressão / Perks';progressBox.append(progressTitle);
+const progressStatus=document.createElement('p');progressStatus.setAttribute('role','status');progressStatus.textContent='Entre na partida e consulte os valores.';progressBox.append(progressStatus);
+const progressInfo=document.createElement('p');progressInfo.style.whiteSpace='pre-line';progressBox.append(progressInfo);
+function refreshProgress(){const s=progression.snapshot();progressInfo.textContent='Experiência: '+s.xp+'\nCusto atual: '+s.cost+'\nPerks aprendidos: '+s.learnt+'\nPontuação: '+s.score+'\nKarma: '+s.karma;return s;}
+function progressAction(action){try{const value=action();refreshProgress();progressStatus.textContent=typeof value==='number'?'Valor aplicado: '+value:'Valores atualizados.';}catch(e){progressStatus.textContent=e.message;}}
+function progressInput(label,initial){const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.type='number';input.min='0';input.max='1000000000';input.step='1';input.value=String(initial);l.append(input);progressBox.append(l);return input;}
+function inputValue(input){if(!input.value.trim())throw Error('Informe um valor.');return Number(input.value);}
+btn(progressBox,'Consultar progressão',()=>progressAction(refreshProgress));
+const xpInput=progressInput('Pontos de experiência',1000);
+btn(progressBox,'Adicionar experiência',()=>progressAction(()=>progression.addXP(inputValue(xpInput))));
+btn(progressBox,'Definir saldo de experiência',()=>progressAction(()=>progression.setXP(inputValue(xpInput))));
+const scoreInput=progressInput('Pontuação (SCORE)',0);
+btn(progressBox,'Definir pontuação',()=>progressAction(()=>progression.setScore(inputValue(scoreInput))));
+const progressNote=document.createElement('small');progressNote.textContent='Com experiência suficiente, adquira perks pelo menu original. O custo, os níveis e os contadores de perks continuam sob controle do jogo.';progressBox.append(progressNote);
+pp.append(progressBox);
+
 btn(vp,'Gerar Hammer (experimental)',()=>{try{console.table(hammer());vs.textContent='Hammer criado; teste direção e aparência.';}catch(e){vs.textContent=e.message;}});
 check(vp,'Combustível infinito (veículos registrados)', 'fuel');check(vp,'Condição infinita (veículos registrados)', 'vehicleCondition');
 btn(vp,'Registrar veículo próximo',()=>{try{const v=selectVehicle();vs.textContent='Veículo registrado: '+v.uid;}catch(e){vs.textContent=e.message;}});
@@ -185,6 +244,6 @@ const extraTimer=setInterval(()=>{try{if(locks.has('ammo'))infiniteAmmo();for(co
 const speedTimer=setInterval(()=>{if(speedFactor===1)return;try{applySpeed();}catch(e){releaseSpeed();speedFactor=1;speedInput.value='1';msg.textContent='Velocidade desativada: '+e.message;}},100);
 const timer=setInterval(()=>{try{for(const k of Object.keys(statIds)){if(locks.has(k))stat(k,100);rows[k].textContent=k+' · '+Number(stat(k)).toFixed(1)+'%';}if(locks.has('repair'))repair();}catch(e){if(locks.size){locks.clear();for(const c of pp.querySelectorAll('input[type=checkbox]'))c.checked=false;msg.textContent='Controles desativados: '+e.message;}}},250);
 
-window.MDZ_TRAINER={catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){try{speed(1);}catch(e){};clearInterval(speedTimer);releaseSpeed();clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
-console.log('MDZ Trainer v0.5.1 instalado. F8 para alternar.');
+window.MDZ_TRAINER={progression,catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){try{speed(1);}catch(e){};clearInterval(speedTimer);releaseSpeed();clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
+console.log('MDZ Trainer v0.6.0 instalado. F8 para alternar.');
 })();
