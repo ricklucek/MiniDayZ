@@ -6,7 +6,9 @@
 - Add or set experience and set score independently using guarded native setters.
 - Leave perk purchase, costs, effects and counters under original game control.
 - Bump offline cache version; preserve all other game and trainer mechanisms.
-- Mock checks passed; browser validation pending.
+- Pin the loader and trainer URLs in the entry page and offline manifest. Check the installed trainer version before reporting readiness and show it on every panel tab.
+- Revalidate the entry page on launch and fall back to the cached game when offline. Keep existing sessions and browser saves intact.
+- Verified XP and SCORE editing in a browser, a native perk purchase, and persistence through returning to the menu, reloading and continuing the game.
 
 
 ## 0.5.1 — Initial repository integration

@@ -101,9 +101,18 @@ function GetCacheVersionName(version)
 async function GetAvailableCacheNames()
 {
 	const cacheNames = await caches.keys();
-	const cacheBaseName = GetCacheBaseName();
-	return cacheNames.filter(n => n.startsWith(cacheBaseName));
+	const prefix = GetCacheBaseName() + "-v";
+	// Two updates can finish downloading out of order. Choose by manifest version, not creation order.
+	return cacheNames.filter(n => n.startsWith(prefix))
+		.sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)));
 };
+
+function IsGameEntry(url)
+{
+	const page = new URL(url, self.registration.scope);
+	const path = page.origin + page.pathname;
+	return path === self.registration.scope || path === self.registration.scope + "index.html";
+}
 
 // Identify if an update is pending, which is the case when we have 2 or more available caches.
 // One must be an update that is waiting, since the next navigate that does an upgrade will
@@ -126,16 +135,15 @@ async function GetMainPageUrl()
 	for (const c of allClients)
 	{
 		// Parse off the scope from the full client URL, e.g. https://example.com/index.html -> index.html
-		let url = c.url;
-		if (url.startsWith(self.registration.scope))
-			url = url.substring(self.registration.scope.length);
+		if (!c.url.startsWith(self.registration.scope))
+			continue;
+		let url = c.url.substring(self.registration.scope.length).split("#")[0];
 		
 		if (url && url !== "/")		// ./ is also implicitly cached so don't bother returning that
 		{
-			// If the URL is solely a search string, prefix it with / to ensure it caches correctly.
-			// e.g. https://example.com/?foo=bar needs to cache as /?foo=bar, not just ?foo=bar.
+			// Resolve a query-only launch inside the game scope, including on GitHub project Pages.
 			if (url.startsWith("?"))
-				url = "/" + url;
+				url = "./" + url;
 			
 			return url;
 		}
@@ -154,7 +162,7 @@ function fetchWithBypass(request, bypassCache)
 	{
 		// bypass enabled: add a random search parameter to avoid getting a stale HTTP cache result
 		const url = new URL(request.url);
-		url.search += Math.floor(Math.random() * 1000000);
+		url.searchParams.set("_c2cache", Math.floor(Math.random() * 1000000));
 
 		return fetch(url, {
 			headers: request.headers,
@@ -176,7 +184,7 @@ function fetchWithBypass(request, bypassCache)
 async function CreateCacheFromFileList(cacheName, fileList, bypassCache)
 {
 	// Kick off all requests and wait for them all to complete
-	const responses = await Promise.all(fileList.map(url => fetchWithBypass(url, bypassCache)));
+	const responses = await Promise.all(fileList.map(url => fetchWithBypass(url, bypassCache || IsGameEntry(url))));
 	
 	// Check if any request failed. If so don't move on to opening the cache.
 	// This makes sure we only open a cache if all requests succeeded.
@@ -268,14 +276,12 @@ async function UpdateCheck(isFirst)
 		else
 			BroadcastDownloadingUpdate(version);
 		
-		// Note we don't bypass the cache on the first update check. This is because SW installation and the following
-		// update check caching will race with the normal page load requests. For any normal loading fetches that have already
-		// completed or are in-flight, it is pointless and wasteful to cache-bust the request for offline caching, since that
-		// forces a second network request to be issued when a response from the browser HTTP cache would be fine.
+		// A replacement worker also receives an install event. Its HTTP cache may still contain the old entry page.
+		const bypassCache = !isFirst || (await GetAvailableCacheNames()).length > 0;
 		if (lazyLoadList)
 			await WriteLazyLoadListToStorage(lazyLoadList);							// dump lazy load list to local storage#
 		
-		await CreateCacheFromFileList(currentCacheName, fileList, !isFirst);
+		await CreateCacheFromFileList(currentCacheName, fileList, bypassCache);
 		const isUpdatePending = await IsUpdatePending();
 		
 		if (isUpdatePending)
@@ -345,6 +351,19 @@ async function HandleFetch(event, doUpdateCheck)
 	
 	const useCacheName = await GetCacheNameToUse(availableCacheNames, doUpdateCheck);
 	const cache = await caches.open(useCacheName);
+	if (doUpdateCheck && IsGameEntry(event.request.url))
+	{
+		// Discover the current loader on launch even while another tab uses an older game cache.
+		const offlinePage = await cache.match(self.registration.scope);
+		try {
+			const page = await fetch(event.request, { cache: "no-cache" });
+			return page.ok || !offlinePage ? page : offlinePage;
+		}
+		catch (err) {
+			if (offlinePage) return offlinePage;
+			throw err;
+		}
+	}
 	const cachedResponse = await cache.match(event.request);
 	
 	if (cachedResponse)

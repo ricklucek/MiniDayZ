@@ -2,7 +2,8 @@
     'use strict';
     const version = '0.6.0';
     const scriptURL = new URL('trainer.js', document.currentScript.src);
-    const status = window.MDZ_MODPACK = { version, state: 'waiting' };
+    scriptURL.searchParams.set('v', version);
+    const status = window.MDZ_MODPACK = { version, trainerVersion: null, state: 'waiting' };
     if (new URLSearchParams(location.search).get('mods') === 'off') {
         status.state = 'disabled';
         return;
@@ -23,6 +24,18 @@
         status.error = message;
         console.warn('[MDZ Mod Pack]', message);
     };
+    function checkTrainer() {
+        const trainer = window.MDZ_TRAINER;
+        status.trainerVersion = trainer?.version ?? null;
+        if (!trainer) {
+            fail('Trainer não inicializado.');
+        } else if (status.trainerVersion !== version) {
+            fail('Esperado v' + version + '. Versão carregada: ' + (status.trainerVersion ?? 'desconhecida') + '.');
+        } else {
+            status.state = 'ready';
+            console.info('[MDZ Mod Pack] v' + status.trainerVersion + ' pronto. F8 para abrir.');
+        }
+    }
     function start() {
         if (status.state !== 'waiting') return;
         let ready = false;
@@ -37,21 +50,14 @@
             setTimeout(start, 250);
             return;
         }
-        if (window.MDZ_TRAINER) {
-            status.state = 'ready';
+        if (window.MDZ_TRAINER?.version === version) {
+            checkTrainer();
             return;
         }
         status.state = 'loading';
         const script = document.createElement('script');
         script.src = scriptURL.href;
-        script.onload = () => {
-            if (!window.MDZ_TRAINER) {
-                fail('Trainer não inicializado.');
-                return;
-            }
-            status.state = 'ready';
-            console.info('[MDZ Mod Pack] v' + version + ' pronto. F8 para abrir.');
-        };
+        script.onload = checkTrainer;
         script.onerror = () => fail('Falha ao carregar trainer.js.');
         document.head.append(script);
     }

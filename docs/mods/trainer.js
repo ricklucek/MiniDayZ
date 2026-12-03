@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const version = '0.6.0';
 const runtime = window.cr_getC2Runtime?.();
 if (!runtime || !runtime.types?.t181?.ms?.includes(3076932905641022) || !runtime.types?.t52?.ms?.includes(299515400119485) || !runtime.types?.t43?.ms?.includes(5818209172234415)) throw Error('Runtime MiniDayZ Plus 1.2 incompatível.');
 window.MDZ_TRAINER?.close?.();
@@ -187,7 +188,7 @@ function hammer(){const r=rt(),p=player(),t=r.types.t920,layer=r.wa.Bo(119291861
 
 const host=document.createElement('div');host.style.cssText='position:fixed;top:15px;right:15px;z-index:2147483647;';host.hidden=true;document.body.append(host);
 const root=host.attachShadow({mode:'open'});
-root.innerHTML=`<style>:host{font:14px system-ui;color:#e4e9df}section{box-sizing:border-box;width:min(360px,90vw);background:#18201c;border:1px solid #68775c;border-radius:12px;padding:16px;max-height:90vh;overflow:auto;box-shadow:0 8px 30px #0008}h2{font-size:18px;margin:0 0 4px;color:#c8daa8}small{color:#a5b09e}label{display:block;margin-top:12px}input,select,button{box-sizing:border-box;width:100%;margin-top:5px;padding:9px;background:#28342b;color:#eee;border:1px solid #64715e;border-radius:6px;font:inherit}button{cursor:pointer}button.primary{background:#9cb77d;color:#172117;font-weight:bold}#status{min-height:34px;overflow-wrap:anywhere}#close{width:auto;float:right;margin:0}button:disabled{opacity:.45}</style><section><button id="close">×</button><h2>MINI DAYZ / TRAINER</h2><small>v0.6.0 • F8 para abrir/ocultar</small><label>Categoria<select id="cat"></select></label><label>Buscar<input id="search" placeholder="Nome ou tipo interno"></label><label>Item<select id="item" size="8"></select></label><label>Quantidade<input id="qty" type="number" min="1" max="10" value="1"></label><label id="roundLabel">Munição por caixa<input id="rounds" type="number" min="1" max="100" value="30"></label><label id="condLabel">Durabilidade (%)<input id="condition" type="number" min="1" max="100" value="100"></label><p id="details"></p><button class="primary" id="spawn">Gerar no chão</button><button id="backup">Exportar estado atual</button><p id="status" role="status">Capacidades conhecidas preservadas.</p></section>`;
+root.innerHTML=`<style>:host{font:14px system-ui;color:#e4e9df}section{box-sizing:border-box;width:min(360px,90vw);background:#18201c;border:1px solid #68775c;border-radius:12px;padding:16px;max-height:90vh;overflow:auto;box-shadow:0 8px 30px #0008}h2{font-size:18px;margin:0 0 4px;color:#c8daa8}small{color:#a5b09e}label{display:block;margin-top:12px}input,select,button{box-sizing:border-box;width:100%;margin-top:5px;padding:9px;background:#28342b;color:#eee;border:1px solid #64715e;border-radius:6px;font:inherit}button{cursor:pointer}button.primary{background:#9cb77d;color:#172117;font-weight:bold}#status{min-height:34px;overflow-wrap:anywhere}#close{width:auto;float:right;margin:0}button:disabled{opacity:.45}</style><section><button id="close">×</button><header><h2>MINI DAYZ / TRAINER</h2><small>v${version} • F8 para abrir/ocultar</small></header><label>Categoria<select id="cat"></select></label><label>Buscar<input id="search" placeholder="Nome ou tipo interno"></label><label>Item<select id="item" size="8"></select></label><label>Quantidade<input id="qty" type="number" min="1" max="10" value="1"></label><label id="roundLabel">Munição por caixa<input id="rounds" type="number" min="1" max="100" value="30"></label><label id="condLabel">Durabilidade (%)<input id="condition" type="number" min="1" max="100" value="100"></label><p id="details"></p><button class="primary" id="spawn">Gerar no chão</button><button id="backup">Exportar estado atual</button><p id="status" role="status">Capacidades conhecidas preservadas.</p></section>`;
 const $=id=>root.getElementById(id);
 function option(v,n){const o=document.createElement('option');o.value=v;o.textContent=n;return o;}
 $('cat').append(option('','Todas'));for(const c of [...new Set(catalog.map(i=>i.category))].sort())$('cat').append(option(c,c));
@@ -232,7 +233,7 @@ btn(progressBox,'Definir saldo de experiência',()=>progressAction(()=>progressi
 const scoreInput=progressInput('Pontuação (SCORE)',0);
 btn(progressBox,'Definir pontuação',()=>progressAction(()=>progression.setScore(inputValue(scoreInput))));
 const progressNote=document.createElement('small');progressNote.textContent='Com experiência suficiente, adquira perks pelo menu original. O custo, os níveis e os contadores de perks continuam sob controle do jogo.';progressBox.append(progressNote);
-pp.append(progressBox);
+pp.prepend(progressBox);
 
 btn(vp,'Gerar Hammer (experimental)',()=>{try{console.table(hammer());vs.textContent='Hammer criado; teste direção e aparência.';}catch(e){vs.textContent=e.message;}});
 check(vp,'Combustível infinito (veículos registrados)', 'fuel');check(vp,'Condição infinita (veículos registrados)', 'vehicleCondition');
@@ -244,6 +245,6 @@ const extraTimer=setInterval(()=>{try{if(locks.has('ammo'))infiniteAmmo();for(co
 const speedTimer=setInterval(()=>{if(speedFactor===1)return;try{applySpeed();}catch(e){releaseSpeed();speedFactor=1;speedInput.value='1';msg.textContent='Velocidade desativada: '+e.message;}},100);
 const timer=setInterval(()=>{try{for(const k of Object.keys(statIds)){if(locks.has(k))stat(k,100);rows[k].textContent=k+' · '+Number(stat(k)).toFixed(1)+'%';}if(locks.has('repair'))repair();}catch(e){if(locks.size){locks.clear();for(const c of pp.querySelectorAll('input[type=checkbox]'))c.checked=false;msg.textContent='Controles desativados: '+e.message;}}},250);
 
-window.MDZ_TRAINER={progression,catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){try{speed(1);}catch(e){};clearInterval(speedTimer);releaseSpeed();clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
-console.log('MDZ Trainer v0.6.0 instalado. F8 para alternar.');
+window.MDZ_TRAINER={version,progression,catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){try{speed(1);}catch(e){};clearInterval(speedTimer);releaseSpeed();clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
+console.log(`MDZ Trainer v${version} instalado. F8 para alternar.`);
 })();
