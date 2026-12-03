@@ -63,8 +63,12 @@ def check_movement(page, url):
     page.mouse.click(450, 340)  # Novice
     page.wait_for_timeout(350)
     page.mouse.click(648, 448)  # Start
-    page.wait_for_function("cr_getC2Runtime().wa?.name === 'Map' && cr_getC2Runtime().types.t181.q.length", timeout=90000)
-    page.wait_for_timeout(1500)
+    page.wait_for_function("""() => {
+        const runtime = cr_getC2Runtime();
+        return runtime.wa?.name === 'Map' && runtime.types.t181.q.length
+            && runtime.rk[212917825330089].bi() === 0;  // level_loading
+    }""", timeout=90000)
+    page.wait_for_timeout(700)
     page.mouse.click(1072, 72)  # Options
     page.wait_for_timeout(600)
     for mode in (1, 2):  # Tap → Stick → WASD in a new profile.
