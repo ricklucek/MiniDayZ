@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const version = '0.6.0';
+const version = '0.6.1';
 const runtime = window.cr_getC2Runtime?.();
 if (!runtime || !runtime.types?.t181?.ms?.includes(3076932905641022) || !runtime.types?.t52?.ms?.includes(299515400119485) || !runtime.types?.t43?.ms?.includes(5818209172234415)) throw Error('Runtime MiniDayZ Plus 1.2 incompatível.');
 window.MDZ_TRAINER?.close?.();
@@ -92,54 +92,94 @@ function equippedGuns(){const r=rt(),p=player();return [...firearmIds].flatMap(i
 function ammoCapacity(id,cap){if(!firearmIds.has(id)||!Number.isInteger(cap)||cap<1||cap>200)throw Error('Arma ou capacidade inválida.');ammoCaps[id]=cap;return cap;}
 function learnAmmo(){const guns=equippedGuns();let n=0;for(const w of guns){const v=w.cc[w.type.ms.indexOf(299515400119485)];if(Number.isInteger(v)&&v>0&&v<=200){ammoCapacity(w.type.name,v);n++;}}return n;}
 function infiniteAmmo(){for(const w of equippedGuns()){const cap=ammoCaps[w.type.name];if(cap)w.cc[w.type.ms.indexOf(299515400119485)]=cap;}}
-// Movement modifier: intercept the actual maxspeed field, not the serialized state.
-let speedFactor=1, speedHook=null;
-function movement(){
- const r=rt(),p=player(),sid='5840361633569422';
- const candidates=(r.types.t193?.q||[]).filter(o=>o.C&&r.wa.ua.includes(o.C));
- const o=candidates.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
- if(!o)throw Error('Base de movimento t193 indisponível.');
- const b=o.da?.find(v=>String(v.type?.Ba)===sid);
- if(!b||typeof b.Fa!=='function')throw Error('Comportamento de movimento não localizado.');
- const state=b.Fa();
- if(!Number.isFinite(state.maxspeed))throw Error('Velocidade não identificada.');
- const source=Function.prototype.toString.call(b.Fa);
- const match=source.match(/(?:["']?maxspeed["']?)\s*:\s*this\.([\w$]+)/);
- const load=typeof b.La==='function'?Function.prototype.toString.call(b.La):'';
- const fallback=load.match(/this\.([\w$]+)\s*=\s*[\w$]+\.maxspeed\b/);
- const field=match?.[1]||fallback?.[1];
- if(!field||b[field]!==state.maxspeed)throw Error('Campo interno de velocidade não confirmado. Execute MDZ_TRAINER.inspectSpeed().');
- return {o,b,field,state};
+// Plus 1.2 AltMove fields and their names in the native save format.
+const movementFields = { M: 'dx', L: 'dy', Za: 'maxspeed', za: 'acc', Bb: 'dec' };
+let speedFactor = 1;
+let speedHook = null;
+
+function playerMovement() {
+  const r = rt(), player = r?.types?.t181?.q?.[0];
+  if (!player || !r.wa?.ua?.includes(player.C)) return null;
+  const pin = player.da.find(b => b.type.Ba === 7377280982047174);
+  const uid = pin?.Fa?.().uid;
+  const base = uid >= 0 ? r.tj(uid) : null;
+  if (!base || base.type !== r.types.t193 || !r.wa.ua.includes(base.C)) return null;
+  const movement = base.da.find(b => b.type.Ba === 5840361633569422);
+  if (!movement) throw Error('Comportamento de movimento do personagem indisponível.');
+  return movement;
 }
-function releaseSpeed(){
- if(!speedHook)return;
- const h=speedHook; speedHook=null;
- if(Object.getOwnPropertyDescriptor(h.b,h.field)?.get===h.get){
-  Object.defineProperty(h.b,h.field,{...h.descriptor,value:h.base});
- }
+
+function releaseSpeed() {
+  if (!speedHook) return;
+  const { behavior, tick, original, hadOwnTick } = speedHook;
+  if (behavior.ya === tick) {
+    if (hadOwnTick) behavior.ya = original;
+    else delete behavior.ya;
+  }
+  speedHook = null;
 }
-function applySpeed(){
- if(speedFactor===1){releaseSpeed();return;}
- const {b,field}=movement();
- if(speedHook?.b===b&&speedHook.field===field)return;
- releaseSpeed();
- const descriptor=Object.getOwnPropertyDescriptor(b,field);
- if(!descriptor?.configurable||!descriptor.writable||typeof descriptor.value!=='number')throw Error('Campo de velocidade não permite interceptação segura.');
- const h={b,field,descriptor,base:descriptor.value};
- h.get=()=>h.base*speedFactor;
- Object.defineProperty(b,field,{configurable:true,enumerable:descriptor.enumerable,get:h.get,set(v){h.base=v;}});
- speedHook=h;
+
+function bindSpeed(behavior) {
+  if (speedHook?.behavior === behavior) return;
+  releaseSpeed();
+  if (!behavior) return; // The player can disappear briefly between layouts.
+  const saved = behavior.Fa?.();
+  if (typeof behavior.ya !== 'function' || !saved || Object.entries(movementFields).some(
+    ([field, name]) => !Number.isFinite(saved[name]) || saved[name] !== behavior[field]
+  )) throw Error('Movimento incompatível com esta versão do jogo.');
+
+  // Only the native movement tick sees scaled units. Input, events and saves use native values.
+  const scaled = new Proxy(behavior, {
+    get(target, key) {
+      return Object.hasOwn(movementFields, key) ? target[key] * speedFactor : target[key];
+    },
+    set(target, key, value) {
+      return Reflect.set(target, key, Object.hasOwn(movementFields, key) ? value / speedFactor : value);
+    }
+  });
+  const hook = { behavior, original: behavior.ya, hadOwnTick: Object.hasOwn(behavior, 'ya'), peak: 0 };
+  hook.tick = function () {
+    const base = behavior.j, x = base.x, y = base.y;
+    const result = hook.original.call(scaled);
+    const dt = behavior.b.Id(base);
+    if (dt > 0) hook.peak = Math.max(hook.peak, Math.hypot(base.x - x, base.y - y) / dt);
+    return result;
+  };
+  behavior.ya = hook.tick;
+  speedHook = hook;
 }
-function speed(factor){
- if(!Number.isFinite(factor)||factor<0.5||factor>5)throw Error('Velocidade: informe um multiplicador de 0,5 a 5.');
- const previous=speedFactor;speedFactor=factor;
- try{applySpeed();}catch(e){speedFactor=previous;throw e;}
- return factor;
+
+function speed(factor) {
+  if (!Number.isFinite(factor) || factor < 0.5 || factor > 5) throw Error('Informe um multiplicador de 0,5 a 5.');
+  if (factor === 1) releaseSpeed();
+  else {
+    const movement = playerMovement();
+    if (!movement) throw Error('Entre na partida e aguarde o personagem.');
+    bindSpeed(movement);
+    speedHook.peak = 0;
+  }
+  speedFactor = factor;
+  speedInput.value = String(factor);
+  showSpeed();
+  return factor;
 }
-function inspectSpeed(){
- const r=rt(),p=player();
- const result={factor:speedFactor,hook:speedHook?{field:speedHook.field,base:speedHook.base,effective:speedHook.b[speedHook.field]}:null,player:{x:p.x,y:p.y},candidates:(r.types.t193?.q||[]).map(o=>({uid:o.uid,x:o.x,y:o.y,behaviors:(o.da||[]).map(b=>({sid:b.type?.Ba,state:typeof b.Fa==='function'?b.Fa():null,save:typeof b.Fa==='function'?b.Fa.toString():null,load:typeof b.La==='function'?b.La.toString():null}))}))};
- console.log(JSON.stringify(result,null,2));return result;
+
+function inspectSpeed() {
+  const r = rt(), p = player();
+  const hook = speedHook && {
+    uid: speedHook.behavior.j.uid, field: 'Za', base: speedHook.behavior.Za,
+    effective: speedHook.behavior.Za * speedFactor, peakUnitsPerSecond: speedHook.peak
+  };
+  const candidates = (r.types.t193?.q || []).map(base => ({
+    uid: base.uid, x: base.x, y: base.y,
+    behaviors: (base.da || []).map(b => ({
+      sid: b.type?.Ba, state: b.Fa?.() ?? null,
+      save: b.Fa?.toString() ?? null, load: b.La?.toString() ?? null
+    }))
+  }));
+  const result = { factor: speedFactor, hook, player: { x: p.x, y: p.y }, candidates };
+  console.log(JSON.stringify(result, null, 2));
+  return result;
 }
 const progression = (function makeProgression(getRuntime, requirePlayer) {
   const fields = Object.freeze({
@@ -212,9 +252,30 @@ check(pp,'Munição infinita (armas calibradas)', 'ammo');
 btn(pp,'Calibrar munição das armas equipadas',()=>{try{msg.textContent=learnAmmo()+' arma(s) calibrada(s). Recarregue totalmente antes.';}catch(e){msg.textContent=e.message;}});
 const speedLabel=document.createElement('label');speedLabel.textContent='Velocidade de movimento (multiplicador)';
 const speedInput=document.createElement('input');speedInput.type='number';speedInput.min='0.5';speedInput.max='5';speedInput.step='any';speedInput.value='1';speedLabel.append(speedInput);pp.append(speedLabel);
-btn(pp,'Aplicar velocidade',()=>{try{if(!speedInput.value.trim())throw Error('Informe a velocidade.');const factor=speed(Number(speedInput.value));msg.textContent='Velocidade: '+factor+'×';}catch(e){msg.textContent=e.message;}});
-btn(pp,'Restaurar velocidade normal',()=>{try{speed(1);speedInput.value='1';msg.textContent='Velocidade normal restaurada.';}catch(e){msg.textContent=e.message;}});
-btn(pp,'Diagnóstico de velocidade',()=>{try{inspectSpeed();msg.textContent='Diagnóstico disponível no console.';}catch(e){msg.textContent=e.message;}});
+const speedFeedback = document.createElement('p');
+speedFeedback.setAttribute('role', 'status');
+const speedReadout = document.createElement('small');
+function showSpeed() {
+  let text = 'Velocidade normal (1×).';
+  if (speedFactor !== 1) {
+    let measurement = 'Aguardando o personagem.';
+    if (speedHook) measurement = speedHook.peak > 0
+      ? 'Pico medido: ' + Math.round(speedHook.peak) + ' unidades/s.' : 'Aguardando movimento.';
+    text = 'Velocidade: ' + speedFactor + '× · ' + measurement;
+  }
+  if (speedReadout.textContent !== text) speedReadout.textContent = text;
+}
+function setPanelSpeed(factor) {
+  try {
+    speed(factor);
+    speedFeedback.textContent = '';
+  } catch (e) { speedFeedback.textContent = e.message; }
+}
+btn(pp, 'Aplicar velocidade', () => setPanelSpeed(speedInput.valueAsNumber));
+btn(pp, 'Restaurar velocidade normal', () => setPanelSpeed(1));
+pp.append(speedReadout, speedFeedback);
+showSpeed();
+btn(pp,'Diagnóstico de velocidade',()=>{try{inspectSpeed();speedFeedback.textContent='Diagnóstico disponível no console.';}catch(e){speedFeedback.textContent=e.message;}});
 btn(pp,'Diagnóstico de pontos e perks',()=>{try{console.log(inspectPerks());msg.textContent='Diagnóstico no console; nenhuma variável modificada.';}catch(e){msg.textContent=e.message;}});
 
 const progressBox=document.createElement('div');
@@ -242,9 +303,17 @@ btn(vp,'Reparar e abastecer registrados',()=>{try{for(const [uid,v] of trackedVe
 btn(vp,'Consultar veículos',()=>{console.table(vehicleList());vs.textContent=vehicleList().length+' veículo(s) registrado(s). Veja o console.';});
 window.MDZ_INFINITE_AMMO?.stop?.();window.MDZ_VEHICLES?.stop?.();
 const extraTimer=setInterval(()=>{try{if(locks.has('ammo'))infiniteAmmo();for(const [uid,v] of trackedVehicles){if(rt().tj(uid)!==v){trackedVehicles.delete(uid);continue;}if(locks.has('fuel'))v.cc[3]=v.cc[4];if(locks.has('vehicleCondition'))v.cc[1]=v.cc[2];}}catch(e){locks.delete('ammo');locks.delete('fuel');locks.delete('vehicleCondition');vs.textContent=e.message;}},100);
-const speedTimer=setInterval(()=>{if(speedFactor===1)return;try{applySpeed();}catch(e){releaseSpeed();speedFactor=1;speedInput.value='1';msg.textContent='Velocidade desativada: '+e.message;}},100);
+const speedTimer = setInterval(() => {
+  if (speedFactor === 1) return;
+  try { bindSpeed(playerMovement()); }
+  catch (e) {
+    speed(1);
+    speedFeedback.textContent = e.message;
+  }
+  showSpeed();
+}, 100);
 const timer=setInterval(()=>{try{for(const k of Object.keys(statIds)){if(locks.has(k))stat(k,100);rows[k].textContent=k+' · '+Number(stat(k)).toFixed(1)+'%';}if(locks.has('repair'))repair();}catch(e){if(locks.size){locks.clear();for(const c of pp.querySelectorAll('input[type=checkbox]'))c.checked=false;msg.textContent='Controles desativados: '+e.message;}}},250);
 
-window.MDZ_TRAINER={version,progression,catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){try{speed(1);}catch(e){};clearInterval(speedTimer);releaseSpeed();clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
+window.MDZ_TRAINER={version,progression,catalog,spawn,toggle,stat,repair,vehicle,vehicleList,selectVehicle,locks,ammoCapacity,learnAmmo,speed,inspectSpeed,inspectPerks,hammer,close(){clearInterval(speedTimer);speed(1);clearInterval(extraTimer);clearInterval(timer);locks.clear();window.removeEventListener('keydown',key,true);host.remove();}};
 console.log(`MDZ Trainer v${version} instalado. F8 para alternar.`);
 })();

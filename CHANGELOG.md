@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 — Player movement speed
+
+- Apply the multiplier from the first walking step, including WASD acceleration, tap and stick input, and braking.
+- Follow the player's pinned movement base when continuing a game. Show the measured peak speed beside the control.
+- Keep the game's movement and save values in native units. Restoring 1× releases the modifier.
+
 ## 0.6.0 — Progression editor
 
 - Inspect global score, experience, perk cost, learned perks and karma through native event variable getters.
