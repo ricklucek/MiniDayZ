@@ -183,8 +183,15 @@ function fetchWithBypass(request, bypassCache)
 // and can optionally cache-bypass with fetchWithBypass in every request
 async function CreateCacheFromFileList(cacheName, fileList, bypassCache)
 {
-	// Kick off all requests and wait for them all to complete
-	const responses = await Promise.all(fileList.map(url => fetchWithBypass(url, bypassCache || IsGameEntry(url))));
+	// A full game update has over 1,800 files. Starting every fetch together can exceed Chromium's request limit.
+	const responses = [];
+	const batchSize = 16;
+	for (let i = 0; i < fileList.length; i += batchSize)
+	{
+		const batch = fileList.slice(i, i + batchSize);
+		const downloads = batch.map(url => fetchWithBypass(url, bypassCache || IsGameEntry(url)));
+		responses.push(...await Promise.all(downloads));
+	}
 	
 	// Check if any request failed. If so don't move on to opening the cache.
 	// This makes sure we only open a cache if all requests succeeded.

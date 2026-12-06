@@ -65,3 +65,21 @@ test('overlapping downloads promote the newest cache in the game scope', async (
     assert.equal(worker.IsGameEntry(scope + 'index.html?trainer=' + version), true);
     assert.equal(worker.IsGameEntry(new URL('/index.html', scope)), false);
 });
+
+test('large offline updates fetch every file without exhausting the browser request limit', async () => {
+    const files = Array.from({ length: 80 }, (_, i) => 'sprites/' + i + '.png');
+    const written = new Map();
+    const cache = { put: async (path, response) => written.set(path, response.url) };
+    const self = { registration: { scope }, addEventListener() {} };
+    const worker = vm.createContext({ self, caches: { open: async () => cache }, URL });
+    vm.runInContext(read('sw.js'), worker);
+    let active = 0;
+    worker.fetchWithBypass = async url => {
+        assert.ok(++active <= 16, 'too many concurrent requests');
+        await new Promise(resolve => setImmediate(resolve));
+        active--;
+        return { ok: true, url };
+    };
+    await worker.CreateCacheFromFileList('new-version', files, true);
+    assert.deepEqual([...written.entries()], files.map(url => [url, url]));
+});
